@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +45,8 @@ pub struct PageModule {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub mix: Option<PageMix>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pre_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub list_format: Option<String>,
@@ -54,6 +57,75 @@ pub struct PageModule {
     /// Type-specific metadata and payloads not described by the common fields.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Mix-specific header data returned inside `/pages/mix` modules.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageMix {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub sub_title: Option<String>,
+    #[serde(default)]
+    pub short_subtitle: Option<String>,
+    #[serde(default)]
+    pub mix_type: Option<String>,
+    #[serde(default)]
+    pub content_behavior: Option<String>,
+    #[serde(default)]
+    pub title_color: Option<String>,
+    #[serde(default)]
+    pub sub_title_color: Option<String>,
+    #[serde(default)]
+    pub description_color: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub mix_number: Option<u32>,
+    #[serde(default)]
+    pub master: Option<bool>,
+    #[serde(default)]
+    pub images: Option<HashMap<String, PageMixImage>>,
+    #[serde(default)]
+    pub detail_images: Option<HashMap<String, PageMixImage>>,
+    #[serde(default)]
+    pub sharing_images: Option<Vec<PageMixImage>>,
+    #[serde(default)]
+    pub graphic: Option<PageMixGraphic>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageMixImage {
+    #[serde(default)]
+    pub height: Option<u32>,
+    pub url: String,
+    #[serde(default)]
+    pub width: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageMixGraphic {
+    #[serde(default)]
+    pub images: Vec<PageMixGraphicImage>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default, rename = "type")]
+    pub graphic_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageMixGraphicImage {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub image_type: String,
+    #[serde(default)]
+    pub vibrant_color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -180,6 +180,7 @@ impl RequestClient {
             Method::DELETE => Ok(self.client.delete(url_w_params)),
             Method::PUT => Ok(self.client.put(url_w_params)),
             Method::POST => Ok(self.client.post(url_w_params)),
+            Method::PATCH => Ok(self.client.patch(url_w_params)),
             _ => Err(RequestClientError::InvalidMethod),
         };
 

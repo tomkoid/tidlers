@@ -1,6 +1,69 @@
 use serde::{Deserialize, Serialize};
 
+use crate::client::models::openapi::{OpenApiExternalLink, OpenApiLinks, OpenApiRelationships};
 use crate::client::models::{ArtistNameId, artist::Artist, media::MediaMetadata, track::Track};
+
+/// Album document returned by the public OpenAPI v2 catalog endpoint.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenApiAlbumResponse {
+    pub data: OpenApiAlbumResource,
+    #[serde(default)]
+    pub links: Option<OpenApiLinks>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiAlbumResource {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub resource_type: String,
+    #[serde(default)]
+    pub attributes: Option<OpenApiAlbumAttributes>,
+    #[serde(default)]
+    pub relationships: Option<OpenApiRelationships>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiAlbumAttributes {
+    #[serde(default)]
+    pub access_type: Option<String>,
+    #[serde(default)]
+    pub ai: Option<bool>,
+    #[serde(default)]
+    pub album_type: Option<String>,
+    #[serde(default)]
+    pub availability: Vec<String>,
+    #[serde(default)]
+    pub barcode_id: Option<String>,
+    #[serde(default)]
+    pub copyright: Option<OpenApiCopyright>,
+    #[serde(default)]
+    pub duration: Option<String>,
+    #[serde(default)]
+    pub explicit: Option<bool>,
+    #[serde(default)]
+    pub external_links: Vec<OpenApiExternalLink>,
+    #[serde(default)]
+    pub media_tags: Vec<String>,
+    #[serde(default)]
+    pub number_of_items: Option<u32>,
+    #[serde(default)]
+    pub number_of_volumes: Option<u32>,
+    #[serde(default)]
+    pub popularity: Option<f64>,
+    #[serde(default)]
+    pub release_date: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default, rename = "type")]
+    pub content_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenApiCopyright {
+    pub text: String,
+}
 
 /// An album summary embedded in track, video and collection responses.
 ///
@@ -188,7 +251,7 @@ pub struct AlbumReviewResponse {
 
 #[cfg(test)]
 mod tests {
-    use super::AlbumResponse;
+    use super::{AlbumResponse, OpenApiAlbumResponse};
 
     /// The fields an album response always carries, as a JSON literal the
     /// tests below extend.
@@ -224,5 +287,47 @@ mod tests {
         let album: AlbumResponse =
             serde_json::from_str(&album_json("")).expect("album should parse");
         assert!(album.media_metadata.tags.is_empty());
+    }
+
+    #[test]
+    fn parses_the_openapi_album_response_shape() {
+        let response: OpenApiAlbumResponse = serde_json::from_value(serde_json::json!({
+            "data": {
+                "id": "album-1",
+                "type": "albums",
+                "attributes": {
+                    "accessType": "PUBLIC",
+                    "ai": false,
+                    "albumType": "ALBUM",
+                    "availability": ["STREAM", "DJ"],
+                    "barcodeId": "123",
+                    "copyright": {"text": "Label"},
+                    "duration": "PT34M25S",
+                    "explicit": false,
+                    "externalLinks": [{
+                        "href": "https://tidal.com/browse/album/album-1",
+                        "meta": {"type": "TIDAL_SHARING"}
+                    }],
+                    "mediaTags": ["LOSSLESS"],
+                    "numberOfItems": 10,
+                    "numberOfVolumes": 1,
+                    "popularity": 0.13,
+                    "releaseDate": "2024-02-09",
+                    "title": "Unity",
+                    "type": "ALBUM"
+                }
+            },
+            "links": {"self": "/albums/album-1"}
+        }))
+        .unwrap();
+        let attributes = response.data.attributes.unwrap();
+        assert_eq!(response.data.id, "album-1");
+        assert_eq!(attributes.title.as_deref(), Some("Unity"));
+        assert_eq!(attributes.number_of_items, Some(10));
+        assert_eq!(attributes.external_links[0].meta.link_type, "TIDAL_SHARING");
+        assert_eq!(
+            response.links.unwrap().self_link.as_deref(),
+            Some("/albums/album-1")
+        );
     }
 }

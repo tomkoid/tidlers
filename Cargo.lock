@@ -2436,6 +2436,7 @@ dependencies = [
  "chrono",
  "clap",
  "color-eyre",
+ "eyre",
  "tidlers",
  "tokio",
  "tracing-subscriber",

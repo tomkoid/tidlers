@@ -7,15 +7,19 @@ pub mod album;
 pub mod artist;
 pub mod collection;
 pub mod events;
+pub mod favorites;
 pub mod feed;
 pub mod home;
 pub mod media;
 pub mod mix;
+pub mod openapi;
 pub mod page;
 pub mod playback;
 pub mod playlist;
+pub mod purchases;
 pub mod responses;
 pub mod search;
+pub mod shares;
 pub mod subscription;
 pub mod track;
 pub mod user;
@@ -25,6 +29,7 @@ pub mod video;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum ResourceType {
     Tracks,
+    Videos,
     Albums,
     Artists,
     Playlists,
@@ -34,6 +39,7 @@ impl Display for ResourceType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
             ResourceType::Tracks => "tracks",
+            ResourceType::Videos => "videos",
             ResourceType::Albums => "albums",
             ResourceType::Artists => "artists",
             ResourceType::Playlists => "playlists",

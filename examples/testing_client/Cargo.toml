@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 tidlers.workspace = true
 eyre = { version = "0.6.5", package = "color-eyre" }
+eyre_orig = { version = "0.6.12", package = "eyre" }
 tokio = { version = "1.46.1", features = ["full", "rt"] }
 clap = { version = "4.5.53", features = ["derive"] }
 chrono = "0.4.43"

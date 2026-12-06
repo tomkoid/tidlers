@@ -31,6 +31,11 @@ pub async fn execute(
             let review = tidal.get_album_review(album_id).await?;
             println!("{:#?}", review);
         }
+
+        AlbumCommands::OpenApi => {
+            let album = tidal.get_album_openapi(album_id).await?;
+            println!("{:#?}", album);
+        }
     }
 
     Ok(())

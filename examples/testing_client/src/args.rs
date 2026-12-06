@@ -33,6 +33,32 @@ pub enum Commands {
         user_id: String,
     },
 
+    /// Show the authenticated user's v2 profile
+    MyProfile,
+
+    /// List public playlists for a user ID
+    UserPublicPlaylists {
+        user_id: String,
+        #[clap(short, long, default_value = "50")]
+        limit: u32,
+        #[clap(short, long, default_value = "0")]
+        offset: u32,
+    },
+
+    /// Show the authenticated user's purchase history
+    Purchases {
+        #[clap(short, long, default_value = "50")]
+        limit: u32,
+        #[clap(short, long, default_value = "0")]
+        offset: u32,
+    },
+
+    /// Manage playlist shares and collaborator invitations
+    Shares {
+        #[clap(subcommand)]
+        command: ShareCommands,
+    },
+
     /// List user's playlists
     Playlists,
 
@@ -66,7 +92,11 @@ pub enum Commands {
     Home,
 
     /// Show user's activity feed
-    ActivityFeed,
+    ActivityFeed {
+        /// Mark all feed entries as seen after fetching them
+        #[clap(long, default_value_t = false)]
+        mark_seen: bool,
+    },
 
     /// Show user's uploads
     Uploads,
@@ -147,6 +177,21 @@ pub enum PageCommands {
 
     /// Show Indie Rock page
     IndieRock,
+
+    /// Show the personalized For You page
+    ForYou,
+
+    /// Show the authenticated user's mixes page
+    MyMixes,
+
+    /// Show an artist's page modules
+    Artist { artist_id: String },
+
+    /// Show a mix's complete page payload
+    Mix { mix_id: String },
+
+    /// Show a mix's page metadata
+    MixInfo { mix_id: String },
 }
 
 #[derive(Parser, Debug, Clone)]
@@ -165,6 +210,9 @@ pub enum AlbumCommands {
 
     /// Show album review
     Review,
+
+    /// Show album metadata from the public OpenAPI endpoint
+    OpenApi,
 }
 
 #[derive(Parser, Debug, Clone)]
@@ -185,6 +233,25 @@ pub enum ArtistCommands {
     Videos,
     /// Show artist's related artists
     Similar,
+    /// Show artist radio tracks
+    Radio,
+    /// Show artist albums by category (ALBUMS, EPSANDSINGLES, COMPILATIONS)
+    FilteredAlbums { filter: String },
+    /// Show the public OpenAPI artist profile
+    Profile,
+    /// Show the artist profile and artwork relationships used by the editor
+    EditableProfile,
+    /// Update the artist's display name and/or handle
+    UpdateProfile {
+        #[clap(long)]
+        name: Option<String>,
+        #[clap(long)]
+        handle: Option<String>,
+    },
+    /// Replace the artist biography text
+    UpdateBiography { text: String },
+    /// Clear a profileArt, bannerArt, or logoArt relationship
+    ClearArt { relationship: String },
 }
 
 #[derive(Parser, Debug, Clone)]
@@ -222,6 +289,28 @@ pub enum CollectionCommands {
         remove: bool,
     },
 
+    /// List favorite playlist IDs
+    FavoritePlaylistIds,
+
+    /// List favorite video IDs
+    FavoriteVideoIds,
+
+    /// Show favorite artists
+    FavoriteArtists {
+        #[clap(short, long, default_value = "50")]
+        limit: u32,
+        #[clap(short, long, default_value = "0")]
+        offset: u32,
+    },
+
+    /// Show favorite mixes and radio entries
+    FavoriteMixes {
+        #[clap(short, long, default_value = "50")]
+        limit: u32,
+        #[clap(short, long, default_value = "0")]
+        offset: u32,
+    },
+
     /// Show favorite tracks
     Tracks {
         /// Limit number of favorites to show (default 100)
@@ -254,6 +343,26 @@ pub enum FolderCommands {
         /// Parent ID to create the folder in
         #[clap(short, long)]
         parent_id: Option<String>,
+    },
+    Rename {
+        folder_trn: String,
+        name: String,
+    },
+    /// Move multiple playlist UUIDs into a folder
+    MovePlaylists {
+        folder_id: String,
+        playlist_ids: Vec<String>,
+    },
+    List {
+        folder_id: String,
+        #[clap(long)]
+        include_only: Option<String>,
+        #[clap(long, default_value = "50")]
+        limit: u32,
+        #[clap(long, default_value = "0")]
+        offset: u32,
+        #[clap(long)]
+        cursor: Option<String>,
     },
     Remove {
         /// Folder ID (without the trn:folder prefix)
@@ -308,9 +417,26 @@ pub enum PlaylistCommands {
         #[clap(short, long)]
         sharing_level: Option<ArgSharingLevel>,
     },
-    Delete {
+    Update {
         /// Playlist UUID
-        playlist_uuid: String,
+        playlist_id: String,
+        name: String,
+        #[clap(short, long, default_value = "")]
+        description: String,
+        /// Access type, for example PUBLIC or PRIVATE
+        #[clap(long, default_value = "PUBLIC")]
+        access_type: String,
+    },
+    Delete {
+        /// Playlist ID (UUID)
+        playlist_id: String,
+    },
+    /// Set a playlist's public or private visibility
+    SetVisibility {
+        /// Playlist UUID
+        playlist_id: String,
+        #[clap(value_enum)]
+        visibility: ArgSharingLevel,
     },
 
     /// List playlists
@@ -338,6 +464,38 @@ pub enum PlaylistCommands {
         playlist_id: String,
         /// Indices of item to remove (defined by custom order)
         indices: Vec<u64>,
+    },
+    /// Move playlist rows to a new zero-based index
+    MoveItems {
+        /// Playlist UUID
+        playlist_id: String,
+        /// Destination zero-based index
+        to_index: u64,
+        /// Current zero-based row indices to move
+        indices: Vec<u64>,
+    },
+    /// Restore rows from index:track-id pairs (for example 2:12345 3:67890)
+    RestoreItems {
+        /// Playlist UUID
+        playlist_id: String,
+        /// Original index and track ID separated by a colon
+        rows: Vec<String>,
+    },
+}
+
+#[derive(Parser, Debug, Clone)]
+pub enum ShareCommands {
+    /// Create a playlist collaborator invitation
+    CreateInvite {
+        /// Playlist UUID
+        playlist_id: String,
+    },
+    /// Delete a share by its share ID
+    Delete { share_id: String },
+    /// List the owner and collaborators of a playlist
+    Members {
+        /// Playlist UUID
+        playlist_id: String,
     },
 }
 
@@ -435,6 +593,8 @@ pub enum ArgResourceType {
     Tracks,
     #[clap(name = "albums")]
     Albums,
+    #[clap(name = "videos")]
+    Videos,
     #[clap(name = "playlists")]
     Playlists,
 }
@@ -466,6 +626,7 @@ impl ArgResourceType {
         match self {
             ArgResourceType::Tracks => ResourceType::Tracks,
             ArgResourceType::Albums => ResourceType::Albums,
+            ArgResourceType::Videos => ResourceType::Videos,
             ArgResourceType::Playlists => ResourceType::Playlists,
         }
     }

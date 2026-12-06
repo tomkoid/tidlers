@@ -44,9 +44,130 @@ where
     Ok(envelopes.into_iter().map(|entry| entry.item).collect())
 }
 
+/// A favorite mix or radio entry in TIDAL's v2 collection endpoint.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mix {
+    pub id: String,
+    pub title: String,
+    pub sub_title: Option<String>,
+    pub mix_type: Option<String>,
+    pub image: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for Mix {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let mix = value
+            .get("mix")
+            .or_else(|| value.get("data"))
+            .unwrap_or(&value);
+        let id = mix
+            .get("id")
+            .and_then(json_id)
+            .ok_or_else(|| serde::de::Error::missing_field("id"))?;
+        let title = mix
+            .get("title")
+            .and_then(serde_json::Value::as_str)
+            .or_else(|| {
+                mix.pointer("/titleTextInfo/text")
+                    .and_then(serde_json::Value::as_str)
+            })
+            .unwrap_or_default()
+            .to_owned();
+        let sub_title = mix
+            .get("subTitle")
+            .and_then(serde_json::Value::as_str)
+            .or_else(|| {
+                mix.pointer("/subtitleTextInfo/text")
+                    .and_then(serde_json::Value::as_str)
+            })
+            .map(str::to_owned);
+        let mix_type = mix
+            .get("mixType")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let image = mix
+            .pointer("/images/SMALL/url")
+            .and_then(serde_json::Value::as_str)
+            .or_else(|| {
+                mix.pointer("/mixImages/0/url")
+                    .and_then(serde_json::Value::as_str)
+            })
+            .or_else(|| mix.get("image").and_then(serde_json::Value::as_str))
+            .map(str::to_owned);
+
+        Ok(Self {
+            id,
+            title,
+            sub_title,
+            mix_type,
+            image,
+        })
+    }
+}
+
+fn json_id(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::String(value) => Some(value.clone()),
+        serde_json::Value::Number(value) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+/// One page of the user's favorite mixes and radio entries.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FavoriteMixesResponse {
+    pub items: Vec<Mix>,
+    pub cursor: Option<String>,
+    pub total_number_of_items: Option<u32>,
+}
+
+impl<'de> Deserialize<'de> for FavoriteMixesResponse {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let page = value
+            .get("data")
+            .filter(|data| data.is_object())
+            .unwrap_or(&value);
+        let entries = page
+            .get("items")
+            .or_else(|| page.get("data"))
+            .and_then(serde_json::Value::as_array)
+            .or_else(|| value.get("data").and_then(serde_json::Value::as_array));
+        let items = entries
+            .into_iter()
+            .flatten()
+            .cloned()
+            .map(serde_json::from_value)
+            .collect::<Result<Vec<Mix>, _>>()
+            .map_err(serde::de::Error::custom)?;
+        let cursor = page
+            .get("cursor")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let total_number_of_items = page
+            .get("totalNumberOfItems")
+            .and_then(serde_json::Value::as_u64)
+            .map(|total| total.min(u32::MAX as u64) as u32);
+        Ok(Self {
+            items,
+            cursor,
+            total_number_of_items,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::MixItemsResponse;
+    use super::{FavoriteMixesResponse, MixItemsResponse};
 
     #[test]
     fn deserializes_mix_items_from_item_envelopes() {
@@ -115,5 +236,38 @@ mod tests {
         let parsed: MixItemsResponse = serde_json::from_str(payload).expect("valid mix payload");
         assert_eq!(parsed.items.len(), 1);
         assert_eq!(parsed.items[0].id, 304775901);
+    }
+
+    #[test]
+    fn parses_empty_favorite_mix_page_from_live_shape() {
+        let response: FavoriteMixesResponse =
+            serde_json::from_str(r#"{"cursor":null,"items":[]}"#).unwrap();
+        assert!(response.items.is_empty());
+        assert_eq!(response.cursor, None);
+    }
+
+    #[test]
+    fn parses_wrapped_favorite_mix_variants() {
+        let response: FavoriteMixesResponse = serde_json::from_value(serde_json::json!({
+            "data": [{
+                "mix": {
+                    "id": "mix-1",
+                    "titleTextInfo": {"text": "Daily"},
+                    "subtitleTextInfo": {"text": "For you"},
+                    "mixType": "DAILY_MIX",
+                    "mixImages": [{"url": "https://example.test/mix.jpg"}]
+                }
+            }],
+            "totalNumberOfItems": 1
+        }))
+        .unwrap();
+        assert_eq!(response.items[0].id, "mix-1");
+        assert_eq!(response.items[0].title, "Daily");
+        assert_eq!(response.items[0].sub_title.as_deref(), Some("For you"));
+        assert_eq!(
+            response.items[0].image.as_deref(),
+            Some("https://example.test/mix.jpg")
+        );
+        assert_eq!(response.total_number_of_items, Some(1));
     }
 }

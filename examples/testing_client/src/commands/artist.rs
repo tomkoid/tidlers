@@ -1,5 +1,5 @@
 use crate::args::ArtistCommands;
-use tidlers::TidalClient;
+use tidlers::{TidalClient, client::models::artist::ArtistAlbumsFilter};
 
 pub async fn execute(
     tidal: &mut TidalClient,
@@ -13,7 +13,7 @@ pub async fn execute(
         }
 
         ArtistCommands::TopTracks => {
-            let tracks = tidal.get_artist_tracks(artist_id, Some(2), None).await?;
+            let tracks = tidal.get_artist_tracks(artist_id, Some(1), None).await?;
             println!("{:#?}", tracks);
         }
 
@@ -45,6 +45,61 @@ pub async fn execute(
         ArtistCommands::Videos => {
             let videos = tidal.get_artist_videos(artist_id, None, None).await?;
             println!("{:#?}", videos);
+        }
+
+        ArtistCommands::Radio => {
+            let tracks = tidal.get_artist_radio(artist_id, None, None).await?;
+            println!("{:#?}", tracks);
+        }
+
+        ArtistCommands::FilteredAlbums { filter } => {
+            let filter = match filter.to_uppercase().as_str() {
+                "ALBUMS" => ArtistAlbumsFilter::Albums,
+                "EPSANDSINGLES" => ArtistAlbumsFilter::EpsAndSingles,
+                "COMPILATIONS" => ArtistAlbumsFilter::Compilations,
+                _ => {
+                    return Err(eyre_orig::eyre!(
+                        "Invalid filter: {}. Must be one of ALBUMS, EPSANDSINGLES, COMPILATIONS",
+                        filter
+                    ));
+                }
+            };
+
+            let albums = tidal
+                .get_artist_albums_filtered(artist_id, filter, None, None)
+                .await?;
+            println!("{:#?}", albums);
+        }
+
+        ArtistCommands::Profile => {
+            let profile = tidal.get_artist_profile(artist_id).await?;
+            println!("{:#?}", profile);
+        }
+
+        ArtistCommands::EditableProfile => {
+            let profile = tidal.get_editable_artist_profile(artist_id).await?;
+            println!("{:#?}", profile);
+        }
+
+        ArtistCommands::UpdateProfile { name, handle } => {
+            tidal
+                .update_artist_profile(artist_id.clone(), name, handle)
+                .await?;
+            println!("Updated artist profile '{artist_id}'");
+        }
+
+        ArtistCommands::UpdateBiography { text } => {
+            tidal
+                .update_artist_biography(artist_id.clone(), text)
+                .await?;
+            println!("Updated artist biography '{artist_id}'");
+        }
+
+        ArtistCommands::ClearArt { relationship } => {
+            tidal
+                .clear_artist_art(artist_id.clone(), &relationship)
+                .await?;
+            println!("Cleared artist {relationship} for '{artist_id}'");
         }
     }
 

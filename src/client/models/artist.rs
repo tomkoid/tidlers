@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::client::models::album::Album;
+use crate::client::models::{
+    album::Album,
+    openapi::{OpenApiExternalLink, OpenApiLinks, OpenApiRelationships},
+};
 
 use super::{album::ArtistAlbum, track::Track};
 
@@ -53,6 +56,16 @@ pub struct Artist {
     pub artist_roles: Option<Vec<ArtistRole>>,
     // TODO: make a type for artist type
     pub artist_types: Option<Vec<String>>,
+    #[serde(default)]
+    pub mixes: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub popularity: Option<f64>,
+    #[serde(default)]
+    pub double_popularity: Option<f64>,
+    #[serde(default)]
+    pub banner: Option<String>,
+    #[serde(default)]
+    pub selected_album_cover_fallback: Option<String>,
     // TODO: make a type for relation type
     pub relation_type: Option<String>,
     pub spotlighted: Option<bool>,
@@ -91,8 +104,8 @@ pub struct ArtistTopTracksResponse {
 pub struct ArtistBiographyResponse {
     pub source: String,
     pub last_updated: String,
-    pub text: String,
-    pub summary: String,
+    pub text: Option<String>,
+    pub summary: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -112,6 +125,159 @@ pub struct ArtistLinksResponse {
     pub source: String,
 }
 
+/// Public OpenAPI v2 artist document, optionally including biography and
+/// profile artwork resources.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenApiArtistProfileResponse {
+    pub data: OpenApiArtistResource,
+    #[serde(default)]
+    pub included: Vec<OpenApiArtistIncludedResource>,
+    #[serde(default)]
+    pub links: Option<OpenApiLinks>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtistResource {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub resource_type: String,
+    #[serde(default)]
+    pub attributes: Option<OpenApiArtistAttributes>,
+    #[serde(default)]
+    pub relationships: Option<OpenApiRelationships>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtistAttributes {
+    #[serde(default)]
+    pub contributions_enabled: Option<bool>,
+    #[serde(default)]
+    pub external_links: Vec<OpenApiExternalLink>,
+    #[serde(default)]
+    pub handle: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub number_of_followers: Option<u64>,
+    #[serde(default)]
+    pub owner_type: Option<String>,
+    #[serde(default)]
+    pub popularity: Option<f64>,
+    #[serde(default)]
+    pub spotlighted: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtistIncludedResource {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub resource_type: String,
+    pub attributes: Option<OpenApiArtistIncludedAttributes>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum OpenApiArtistIncludedAttributes {
+    Artwork(OpenApiArtworkAttributes),
+    Biography(OpenApiArtistBiographyAttributes),
+    Unknown(serde_json::Value),
+}
+
+impl<'de> Deserialize<'de> for OpenApiArtistIncludedResource {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let id = value
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| serde::de::Error::missing_field("id"))?
+            .to_owned();
+        let resource_type = value
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| serde::de::Error::missing_field("type"))?
+            .to_owned();
+        let attributes =
+            value
+                .get("attributes")
+                .cloned()
+                .map(|attributes| match resource_type.as_str() {
+                    "artworks" => serde_json::from_value(attributes)
+                        .map(OpenApiArtistIncludedAttributes::Artwork)
+                        .map_err(serde::de::Error::custom),
+                    "artistBiographies" => serde_json::from_value(attributes)
+                        .map(OpenApiArtistIncludedAttributes::Biography)
+                        .map_err(serde::de::Error::custom),
+                    _ => Ok(OpenApiArtistIncludedAttributes::Unknown(attributes)),
+                });
+        let attributes = attributes.transpose()?;
+        Ok(Self {
+            id,
+            resource_type,
+            attributes,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtistBiographyAttributes {
+    #[serde(default)]
+    pub last_updated_at: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtworkAttributes {
+    #[serde(default)]
+    pub files: Vec<OpenApiArtworkFile>,
+    #[serde(default)]
+    pub media_type: Option<String>,
+    #[serde(default)]
+    pub visual_metadata: Option<OpenApiArtworkVisualMetadata>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtworkFile {
+    pub href: String,
+    #[serde(default)]
+    pub meta: Option<OpenApiArtworkFileMeta>,
+    #[serde(default, rename = "type")]
+    pub file_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtworkFileMeta {
+    #[serde(default)]
+    pub height: Option<u32>,
+    #[serde(default)]
+    pub width: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiArtworkVisualMetadata {
+    #[serde(default)]
+    pub blur_hash: Option<String>,
+    #[serde(default)]
+    pub selected_palette_color: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArtistAlbumsResponse {
@@ -119,6 +285,23 @@ pub struct ArtistAlbumsResponse {
     pub offset: u32,
     pub total_number_of_items: u32,
     pub items: Vec<ArtistAlbum>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum ArtistAlbumsFilter {
+    Albums,
+    EpsAndSingles,
+    Compilations,
+}
+
+impl std::fmt::Display for ArtistAlbumsFilter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ArtistAlbumsFilter::Albums => write!(f, "ALBUMS"),
+            ArtistAlbumsFilter::EpsAndSingles => write!(f, "EPSANDSINGLES"),
+            ArtistAlbumsFilter::Compilations => write!(f, "COMPILATIONS"),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -167,4 +350,84 @@ pub struct SimilarArtistsResponse {
     pub offset: u32,
     pub total_number_of_items: u32,
     pub items: Vec<Artist>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OpenApiArtistIncludedAttributes, OpenApiArtistProfileResponse};
+
+    #[test]
+    fn parses_artist_profile_and_editor_artwork_included_resources() {
+        let response: OpenApiArtistProfileResponse = serde_json::from_value(serde_json::json!({
+            "data": {
+                "id": "42",
+                "type": "artists",
+                "attributes": {
+                    "contributionsEnabled": false,
+                    "externalLinks": [{
+                        "href": "https://example.test/artist",
+                        "meta": {"type": "OFFICIAL_HOMEPAGE"}
+                    }],
+                    "name": "Artist",
+                    "numberOfFollowers": 123,
+                    "ownerType": "ARTIST",
+                    "popularity": 0.4,
+                    "spotlighted": false
+                },
+                "relationships": {
+                    "biography": {"data": null, "links": {"self": "/artist/42/bio"}},
+                    "profileArt": {
+                        "data": [{"id": "art-1", "type": "artworks"}],
+                        "links": {"self": "/artist/42/art"}
+                    },
+                    "bannerArt": {"data": [], "links": {"self": "/artist/42/banner"}}
+                }
+            },
+            "included": [
+                {
+                    "id": "art-1",
+                    "type": "artworks",
+                    "attributes": {
+                        "files": [{
+                            "href": "https://example.test/image.jpg",
+                            "meta": {"height": 750, "width": 750},
+                            "type": "image/jpeg"
+                        }],
+                        "mediaType": "IMAGE",
+                        "visualMetadata": {
+                            "blurHash": "hash",
+                            "selectedPaletteColor": "#000000",
+                            "status": "OK"
+                        }
+                    }
+                },
+                {
+                    "id": "bio-1",
+                    "type": "artistBiographies",
+                    "attributes": {"text": "Biography"}
+                }
+            ],
+            "links": {"self": "/artists/42"}
+        }))
+        .unwrap();
+        let attributes = response.data.attributes.unwrap();
+        assert_eq!(attributes.number_of_followers, Some(123));
+        assert_eq!(
+            attributes.external_links[0].meta.link_type,
+            "OFFICIAL_HOMEPAGE"
+        );
+        assert_eq!(response.included.len(), 2);
+        let OpenApiArtistIncludedAttributes::Artwork(artwork) =
+            response.included[0].attributes.as_ref().unwrap()
+        else {
+            panic!("expected included artwork");
+        };
+        assert_eq!(artwork.files[0].meta.as_ref().unwrap().width, Some(750));
+        let OpenApiArtistIncludedAttributes::Biography(biography) =
+            response.included[1].attributes.as_ref().unwrap()
+        else {
+            panic!("expected included biography");
+        };
+        assert_eq!(biography.text.as_deref(), Some("Biography"));
+    }
 }

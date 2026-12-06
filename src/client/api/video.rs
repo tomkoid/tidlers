@@ -19,8 +19,6 @@ impl TidalClient {
     }
 
     /// Gets video playback information including streaming URLs and manifest
-    // TODO: implement opts for track and video (quality and playback mode), if not found, set to
-    // default
     pub async fn get_video_postpaywall_playback_info(
         &self,
         video_id: impl Into<VideoId>,

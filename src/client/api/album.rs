@@ -3,7 +3,7 @@ use crate::{
         TidalClient,
         models::album::{
             AlbumItemsResponse, AlbumItemsWithCreditsResponse, AlbumResponse, AlbumReviewResponse,
-            GeneralCreditsResponse,
+            GeneralCreditsResponse, OpenApiAlbumResponse,
         },
     },
     error::TidalError,
@@ -11,6 +11,23 @@ use crate::{
 };
 
 impl TidalClient {
+    /// Retrieves album metadata from TIDAL's public OpenAPI document.
+    ///
+    /// This endpoint exposes additional catalog facts such as barcode,
+    /// copyright, and volume count. Its response is returned as JSON because
+    /// TIDAL may add or omit attributes by album.
+    pub async fn get_album_openapi(
+        &self,
+        album_id: impl Into<AlbumId>,
+    ) -> Result<OpenApiAlbumResponse, TidalError> {
+        let album_id = album_id.into();
+        self.request(reqwest::Method::GET, format!("/albums/{album_id}"))
+            .with_country_code()
+            .with_base_url(crate::urls::OPEN_API_V2_LOCATION)
+            .send()
+            .await
+    }
+
     /// Retrieves album information by album ID
     ///
     /// # Example

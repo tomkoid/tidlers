@@ -26,6 +26,11 @@ impl TidalClient {
             .await
     }
 
+    /// Gets the current user's public profile from TIDAL's v2 profile endpoint.
+    pub async fn get_my_profile(&self) -> Result<UserV2Response, TidalError> {
+        self.get_user_v2(self.user_id()?.to_string()).await
+    }
+
     /// Returns the current user's information, optionally forcing a refresh from the API
     pub async fn get_user_info(&mut self) -> Result<UserProfileResource, TidalError> {
         let json: ApiDataResponse<UserProfileResource> = self

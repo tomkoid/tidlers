@@ -27,9 +27,32 @@ pub async fn execute(tidal: &mut TidalClient, command: PlaylistCommands) -> eyre
             println!("Created playlist '{}':\n{:#?}", name, playlist);
         }
 
-        PlaylistCommands::Delete { playlist_uuid } => {
-            tidal.delete_playlist(playlist_uuid.clone()).await?;
-            println!("Deleted playlist '{}'", playlist_uuid);
+        PlaylistCommands::Update {
+            playlist_id,
+            name,
+            description,
+            access_type,
+        } => {
+            tidal
+                .update_playlist(playlist_id.clone(), name, description, access_type)
+                .await?;
+            println!("Updated playlist '{}'", playlist_id);
+        }
+
+        PlaylistCommands::Delete { playlist_id } => {
+            tidal.delete_playlist(playlist_id.clone()).await?;
+            println!("Deleted playlist '{}'", playlist_id);
+        }
+
+        PlaylistCommands::SetVisibility {
+            playlist_id,
+            visibility,
+        } => {
+            let is_public = matches!(visibility, ArgSharingLevel::Public);
+            tidal
+                .set_playlist_public(playlist_id.clone(), is_public)
+                .await?;
+            println!("Updated visibility for playlist '{playlist_id}'");
         }
 
         PlaylistCommands::Info { playlist_id } => {
@@ -99,6 +122,40 @@ pub async fn execute(tidal: &mut TidalClient, command: PlaylistCommands) -> eyre
                     .collect::<Vec<String>>()
                     .join(",")
             );
+        }
+
+        PlaylistCommands::MoveItems {
+            playlist_id,
+            to_index,
+            indices,
+        } => {
+            tidal
+                .move_playlist_items(playlist_id.clone(), indices.clone(), to_index)
+                .await?;
+            println!(
+                "Moved playlist rows {} to index {to_index}",
+                indices
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+        }
+
+        PlaylistCommands::RestoreItems { playlist_id, rows } => {
+            let parsed_rows = rows
+                .iter()
+                .map(|row| {
+                    let (index, track_id) = row.split_once(':').ok_or_else(|| {
+                        eyre::Report::msg(format!("invalid row '{row}': expected INDEX:TRACK_ID"))
+                    })?;
+                    Ok((index.parse::<u64>()?, track_id.parse::<u64>()?))
+                })
+                .collect::<eyre::Result<Vec<_>>>()?;
+            tidal
+                .restore_playlist_items(playlist_id.clone(), &parsed_rows)
+                .await?;
+            println!("Restored {} playlist row(s)", parsed_rows.len());
         }
 
         PlaylistCommands::List => {

@@ -63,7 +63,84 @@ impl TidalClient {
         .await
     }
 
-    /// Deletes a playlist from the user's collection
+    /// Updates a playlist's name, description, and access type.
+    ///
+    /// The request uses the OpenAPI v2 playlist resource endpoint.
+    /// `playlist_id` is the playlist's UUID.
+    /// `access_type` is typically `"PUBLIC"` or
+    /// `"PRIVATE"`. The method returns after a successful update and does not
+    /// fetch the updated playlist representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an authentication, request, or API response error if the update
+    /// cannot be completed.
+    pub async fn update_playlist(
+        &self,
+        playlist_id: impl Into<PlaylistId>,
+        title: impl Into<String>,
+        description: impl Into<String>,
+        access_type: impl Into<String>,
+    ) -> Result<(), TidalError> {
+        let playlist_id = playlist_id.into();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            reqwest::header::CONTENT_TYPE,
+            HeaderValue::from_static("application/vnd.api+json"),
+        );
+
+        self.request(
+            reqwest::Method::PATCH,
+            format!("/playlists/{}", playlist_id),
+        )
+        .with_country_code()
+        .with_body(serde_json::json!({
+            "data": {
+                "id": playlist_id.to_string(),
+                "type": "playlists",
+                "attributes": {
+                    "name": title.into(),
+                    "description": description.into(),
+                    "accessType": access_type.into()
+                }
+            }
+        }))
+        .with_headers(headers)
+        .with_base_url(crate::urls::OPEN_API_V2_LOCATION)
+        .send_raw()
+        .await?;
+
+        Ok(())
+    }
+
+    /// Sets a playlist's public visibility.
+    ///
+    /// `playlist_id` is the playlist's UUID.
+    pub async fn set_playlist_public(
+        &self,
+        playlist_id: impl Into<PlaylistId>,
+        is_public: bool,
+    ) -> Result<(), TidalError> {
+        let action = if is_public {
+            "set-public"
+        } else {
+            "set-private"
+        };
+        self.request(
+            reqwest::Method::PUT,
+            format!("/playlists/{}/{action}", playlist_id.into()),
+        )
+        .with_country_code()
+        .with_locale()
+        .with_base_url(API_V2_LOCATION)
+        .send_raw()
+        .await?;
+        Ok(())
+    }
+
+    /// Deletes a playlist from the user's collection.
+    ///
+    /// `playlist_id` is the playlist's UUID.
     pub async fn delete_playlist(
         &self,
         playlist_id: impl Into<PlaylistId>,
@@ -122,8 +199,18 @@ impl TidalClient {
         limit: Option<u32>,
         offset: Option<u32>,
     ) -> Result<PublicUserPlaylistsResponse, TidalError> {
-        let url = format!("/user-playlists/{}/public", self.user_id()?);
+        self.get_user_public_playlists(self.user_id()?.to_string(), limit, offset)
+            .await
+    }
 
+    /// Lists public playlists for a user ID.
+    pub async fn get_user_public_playlists(
+        &self,
+        user_id: impl Into<String>,
+        limit: Option<u32>,
+        offset: Option<u32>,
+    ) -> Result<PublicUserPlaylistsResponse, TidalError> {
+        let url = format!("/user-playlists/{}/public", user_id.into());
         self.request(reqwest::Method::GET, url)
             .with_country_code()
             .with_pagination(limit.unwrap_or(50), offset.unwrap_or(0))
@@ -369,5 +456,87 @@ impl TidalClient {
         .with_pagination(limit, offset)
         .send()
         .await
+    }
+
+    /// Moves playlist rows to a new zero-based index.
+    ///
+    /// `indices` are the current zero-based row positions to move. The method
+    /// fetches the playlist's current ETag and sends it with the move request,
+    /// as required by TIDAL's playlist mutation endpoint. `playlist_id` is the
+    /// playlist's UUID.
+    pub async fn move_playlist_items(
+        &self,
+        playlist_id: impl Into<PlaylistId>,
+        indices: Vec<u64>,
+        to_index: u64,
+    ) -> Result<(), TidalError> {
+        let playlist_id = playlist_id.into();
+        if indices.is_empty() {
+            return Ok(());
+        }
+
+        let playlist_items = self
+            .get_playlist_items_with_etag(playlist_id.clone(), Some(1), Some(0), None, None)
+            .await?;
+        let mut headers = HeaderMap::new();
+        let etag = HeaderValue::from_str(&playlist_items.etag).map_err(|error| {
+            TidalError::InvalidArgument(format!("invalid etag header value: {error}"))
+        })?;
+        headers.insert(IF_NONE_MATCH, etag);
+
+        self.request(
+            reqwest::Method::POST,
+            format!(
+                "/playlists/{}/items/{}",
+                playlist_id,
+                indices
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ),
+        )
+        .with_country_code()
+        .with_locale()
+        .with_form_param("toIndex", to_index.to_string())
+        .with_headers(headers)
+        .send_raw()
+        .await?;
+
+        Ok(())
+    }
+
+    /// Restores removed playlist rows at their original zero-based indices.
+    ///
+    /// `rows` contains `(index, track_id)` pairs captured before removal.
+    /// Consecutive rows are reinserted together, in ascending index order;
+    /// repeated track IDs are preserved. `playlist_id` is the playlist's UUID.
+    pub async fn restore_playlist_items(
+        &self,
+        playlist_id: impl Into<PlaylistId>,
+        rows: &[(u64, u64)],
+    ) -> Result<(), TidalError> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+
+        let mut rows = rows.to_vec();
+        rows.sort_by_key(|(index, _)| *index);
+        let mut runs: Vec<(u64, Vec<String>)> = Vec::new();
+        for (index, track_id) in rows {
+            match runs.last_mut() {
+                Some((start, ids)) if *start + ids.len() as u64 == index => {
+                    ids.push(track_id.to_string());
+                }
+                _ => runs.push((index, vec![track_id.to_string()])),
+            }
+        }
+
+        let playlist_id = playlist_id.into();
+        for (index, track_ids) in runs {
+            self.add_items_to_playlist(playlist_id.clone(), track_ids, Some(index))
+                .await?;
+        }
+        Ok(())
     }
 }

@@ -7,6 +7,7 @@ mod page;
 mod playlist;
 mod save_for_later;
 mod search;
+mod shares;
 mod track;
 mod video;
 
@@ -26,6 +27,32 @@ pub async fn execute_command(mut tidal: TidalClient, command: Commands) -> eyre:
 
             let user_v2 = tidal.get_user_v2(user_id).await?;
             println!("v2: {:#?}", user_v2);
+        }
+
+        Commands::MyProfile => {
+            println!("{:#?}", tidal.get_my_profile().await?);
+        }
+
+        Commands::UserPublicPlaylists {
+            user_id,
+            limit,
+            offset,
+        } => {
+            let playlists = tidal
+                .get_user_public_playlists(user_id, Some(limit), Some(offset))
+                .await?;
+            println!("{:#?}", playlists);
+        }
+
+        Commands::Purchases { limit, offset } => {
+            println!(
+                "{:#?}",
+                tidal.get_purchases(Some(limit), Some(offset)).await?
+            );
+        }
+
+        Commands::Shares { command } => {
+            shares::execute(&mut tidal, command).await?;
         }
 
         Commands::Playlists => {
@@ -90,9 +117,13 @@ pub async fn execute_command(mut tidal: TidalClient, command: Commands) -> eyre:
             println!("{:#?}", home_feed);
         }
 
-        Commands::ActivityFeed => {
+        Commands::ActivityFeed { mark_seen } => {
             let activity_feed = tidal.get_activity_feed().await;
             println!("{:#?}", activity_feed);
+            if mark_seen {
+                tidal.mark_activity_feed_seen().await?;
+                println!("Marked activity feed as seen");
+            }
         }
 
         Commands::Search { command, query } => {
@@ -166,6 +197,30 @@ async fn execute_collection_command(
             }
 
             return Ok(());
+        }
+
+        args::CollectionCommands::FavoritePlaylistIds => {
+            println!("{:#?}", tidal.get_favorite_playlist_ids(None, None).await?);
+        }
+
+        args::CollectionCommands::FavoriteVideoIds => {
+            println!("{:#?}", tidal.get_favorite_video_ids(None, None).await?);
+        }
+
+        args::CollectionCommands::FavoriteArtists { limit, offset } => {
+            println!(
+                "{:#?}",
+                tidal
+                    .get_favorite_artists(Some(limit), Some(offset))
+                    .await?
+            );
+        }
+
+        args::CollectionCommands::FavoriteMixes { limit, offset } => {
+            println!(
+                "{:#?}",
+                tidal.get_favorite_mixes(Some(limit), Some(offset)).await?
+            );
         }
 
         args::CollectionCommands::Folder { command } => {

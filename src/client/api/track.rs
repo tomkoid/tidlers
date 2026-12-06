@@ -487,10 +487,11 @@ mod tests {
         assert!(
             parsed
                 .urls
-                .contains(&"https://audio.example.com/".to_string())
+                .iter()
+                .any(|url| url == "https://audio.example.com/")
         );
-        assert!(parsed.urls.contains(&"init.mp4".to_string()));
-        assert!(parsed.urls.contains(&"chunk-$Number$.m4s".to_string()));
+        assert!(parsed.urls.iter().any(|url| url == "init.mp4"));
+        assert!(parsed.urls.iter().any(|url| url == "chunk-$Number$.m4s"));
     }
 
     #[test]
