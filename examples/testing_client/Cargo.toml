@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-tidlers.workspace = true
+tidlers = { workspace = true }
 eyre = { version = "0.6.5", package = "color-eyre" }
 eyre_orig = { version = "0.6.12", package = "eyre" }
 tokio = { version = "1.46.1", features = ["full", "rt"] }

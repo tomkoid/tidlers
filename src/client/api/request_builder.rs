@@ -26,7 +26,7 @@ pub struct ApiRequestBuilder<'a> {
 }
 
 impl<'a> ApiRequestBuilder<'a> {
-    pub(crate) fn new(
+    pub fn new(
         client: &'a TidalClient,
         method: Method,
         url: impl Into<String>,
@@ -48,37 +48,37 @@ impl<'a> ApiRequestBuilder<'a> {
     }
 
     /// Adds the country code parameter to the request
-    pub(crate) fn with_country_code(mut self) -> Self {
+    pub fn with_country_code(mut self) -> Self {
         self.add_country_code = true;
         self
     }
 
     /// Adds the locale parameter to the request
-    pub(crate) fn with_locale(mut self) -> Self {
+    pub fn with_locale(mut self) -> Self {
         self.add_locale = true;
         self
     }
 
     /// Sets a custom base URL for this request
-    pub(crate) fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
+    pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = Some(base_url.into());
         self
     }
 
     /// Adds a query parameter to the request
-    pub(crate) fn with_param(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+    pub fn with_param(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.params.insert(key.into(), value.into());
         self
     }
 
     /// Adds limit/offset pagination parameters. Defaults belong to the endpoint.
-    pub(crate) fn with_pagination(self, limit: u32, offset: u32) -> Self {
+    pub fn with_pagination(self, limit: u32, offset: u32) -> Self {
         self.with_param("limit", limit.to_string())
             .with_param("offset", offset.to_string())
     }
 
     /// Adds `deviceType` and `platform` query parameters and `x-tidal-client-version` header to the request
-    pub(crate) fn with_web_stuff(mut self) -> Self {
+    pub fn with_web_stuff(mut self) -> Self {
         self.params
             .insert("deviceType".to_string(), "BROWSER".to_string());
         self.params
@@ -93,17 +93,13 @@ impl<'a> ApiRequestBuilder<'a> {
     }
 
     /// Adds an x-www-form-urlencoded body parameter to the request
-    pub(crate) fn with_form_param(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_form_param(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.form_params.insert(key.into(), value.into());
         self
     }
 
     /// Sets a JSON request body.
-    pub(crate) fn with_body(mut self, body: serde_json::Value) -> Self {
+    pub fn with_body(mut self, body: serde_json::Value) -> Self {
         self.body = Some(body.to_string());
         self.headers.insert(
             reqwest::header::CONTENT_TYPE,
@@ -113,13 +109,13 @@ impl<'a> ApiRequestBuilder<'a> {
     }
 
     /// Adds multiple query parameters from a HashMap
-    pub(crate) fn _with_params(mut self, params: HashMap<String, String>) -> Self {
+    pub fn _with_params(mut self, params: HashMap<String, String>) -> Self {
         self.params.extend(params);
         self
     }
 
     /// Adds a query parameter only if the value is Some
-    pub(crate) fn with_optional_param(
+    pub fn with_optional_param(
         mut self,
         key: impl Into<String>,
         value: Option<impl Into<String>>,
@@ -131,13 +127,13 @@ impl<'a> ApiRequestBuilder<'a> {
     }
 
     /// Sets custom headers for the request
-    pub(crate) fn with_headers(mut self, headers: reqwest::header::HeaderMap) -> Self {
+    pub fn with_headers(mut self, headers: reqwest::header::HeaderMap) -> Self {
         self.headers = headers;
         self
     }
 
     /// Executes the request and deserializes the response into type T
-    pub(crate) async fn send<T: DeserializeOwned>(mut self) -> Result<T, TidalError> {
+    pub async fn send<T: DeserializeOwned>(mut self) -> Result<T, TidalError> {
         if self.add_country_code {
             if let Some(user_info) = &self.client.user_info {
                 self.params
@@ -218,7 +214,7 @@ impl<'a> ApiRequestBuilder<'a> {
     }
 
     /// Executes the request, deserializes the response, and returns ETag response header
-    pub(crate) async fn send_with_etag<T: DeserializeOwned>(
+    pub async fn send_with_etag<T: DeserializeOwned>(
         mut self,
     ) -> Result<(T, Option<String>), TidalError> {
         if self.add_country_code {
@@ -308,7 +304,7 @@ impl<'a> ApiRequestBuilder<'a> {
     }
 
     /// Executes the request and returns the raw response as a String
-    pub(crate) async fn send_raw(mut self) -> Result<String, TidalError> {
+    pub async fn send_raw(mut self) -> Result<String, TidalError> {
         if self.add_country_code {
             if let Some(user_info) = &self.client.user_info {
                 self.params
@@ -355,7 +351,7 @@ impl<'a> ApiRequestBuilder<'a> {
 }
 
 impl TidalClient {
-    pub(crate) fn request(&self, method: Method, url: impl Into<String>) -> ApiRequestBuilder<'_> {
+    pub fn request(&self, method: Method, url: impl Into<String>) -> ApiRequestBuilder<'_> {
         ApiRequestBuilder::new(self, method, url, self.debug_mode)
     }
 }

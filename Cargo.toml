@@ -17,6 +17,10 @@ exclude = [
     "downloads/",
 ]
 
+[features]
+default = []
+expose-client = []
+
 [workspace]
 members = [".", "examples/login_save", "examples/testing_client", "examples/hires_streamer", "examples/pkce_login"]
 

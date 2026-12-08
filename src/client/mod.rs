@@ -52,6 +52,12 @@ impl TidalClient {
         }
     }
 
+    /// Returns a reference to the internal RequestClient for making custom requests
+    #[cfg(feature = "expose-client")]
+    pub fn request_client(&self) -> &RequestClient {
+        &self.rq
+    }
+
     /// Checks if the client is waiting for OAuth login completion
     pub fn waiting_for_oauth_login(&self) -> bool {
         self.session.auth.oauth_login && self.session.auth.access_token.is_none()
