@@ -22,6 +22,11 @@ Tidlers is in active development, here are some projects using it:
 
 - [Maré Player](https://github.com/glima/mare-player) - COSMIC TIDAL applet/standalone app
 - [yadal](https://codeberg.org/tomkoid/yadal) - Command-line downloader with parallel downloads and all quality support
+- [Wave](https://github.com/190Q/Wave) - Local-first music player for Windows, Linux and Android
+- [tidal-webos](https://github.com/andregamma/tidal-webos-native) - A native (no Chromium) TIDAL client for LG webOS TVs: Rust + SDL2 + OpenGL ES 2.0, drawn directly on the GPU
+- [phonia](https://github.com/hectmor/phonia) - Terminal TIDAL hi-fi bit-perfect player
+- [TIDE](https://github.com/GameTL/tide-tidal-rust) - An unofficial pure-Rust macOS desktop player for TIDAL
+- [Tidality](https://github.com/jonathans859/tidality) - A lightweight, screen-reader-accessible TIDAL desktop client for Windows and macOS
 
 ## Installation
 
